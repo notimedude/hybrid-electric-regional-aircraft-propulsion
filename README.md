@@ -13,3 +13,7 @@
 - **SUB-PROP-01 (Subsystem):** Twin turboshaft engines shall satisfy the OEI climb requirement without relying on non-redundant electric boost. *Target:* `oei_ok == True at eng_scale >= threshold` | *Verification:* OEI Performance Analysis.
 - **SUB-BAT-01 (Subsystem):** Battery pack sizing and energy management shall prevent State of Charge from dropping below 20% including EoL derating. *Target:* `min_SoC_% >= 20.0%` | *Verification:* Time-Stepped SoC Simulation.
 - **SUB-TMS-01 (Subsystem):** Thermal management mass and cooling penalty shall scale with active electrical/battery heat rejection and remain active only during thermal load. *Target:* `tms_kg > 0 only when cooling active` | *Verification:* Thermal & Drag Model Audit.
+
+## Trade Study Visualization
+
+![Trade Study Overview](se_outputs/trade_study_overview.png)
