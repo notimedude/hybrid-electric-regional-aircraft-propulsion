@@ -1,6 +1,0 @@
-id,component,failure_mode,effect,mitigation
-FMEA-H1,HV Battery Pack,Cell thermal runaway / overtemp,Pack trip & loss of electric boost,"Cell temp monitoring, contactor isolation, thermal barrier"
-FMEA-H2,Liquid Cooling Loop,Pump failure or coolant leak,Reduced heat rejection during climb/boost,Boost power derating & redundant pump/flow alarm
-FMEA-H3,Power Gearbox / Clutch,Clutch fails to disengage on seize,Mechanical drag on accessory/propulsion shaft,Shear/disconnect feature & shaft torque/speed trip
-FMEA-H4,HV DC Bus & Inverter,Ground fault / inverter open or short,Loss of electric shaft assist,Bus protection trip & graceful reversion to turboshaft
-FMEA-H5,Energy Mgmt Controller,Stale sensor / split command fault,Suboptimal or uncommanded power split,Command plausibility checks & safe fallback split = 0

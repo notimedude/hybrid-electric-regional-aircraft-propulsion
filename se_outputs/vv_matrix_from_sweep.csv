@@ -1,6 +1,0 @@
-vv_id,req_id,method,artifact,status
-VV-01,SYS-01,Simulation,se_outputs/trade_sweep_results.csv,Executed
-VV-02,SYS-02,Analysis,se_outputs/portfolio_summary.md,Executed
-VV-03,SUB-PROP-01,Analysis,check_oei_climb() in hep70_complete_study.py,Executed
-VV-04,SUB-BAT-01,Simulation,min_SoC_% column in trade_sweep_results.csv,Executed
-VV-05,SUB-TMS-01,Simulation,tms_kg column in trade_sweep_results.csv,Executed

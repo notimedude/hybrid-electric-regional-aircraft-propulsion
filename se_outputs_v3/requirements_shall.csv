@@ -1,5 +1,0 @@
-id,statement,threshold,rationale
-REQ-01,"The propulsion system shall complete the 400 NM mission with 6,650 kg payload at takeoff mass <= 23,000 kg.",m_TO_kg <= 23000.0,Enforces certified MTOW envelope at fixed payload and range.
-REQ-02,The propulsion system shall achieve one-engine-inoperative climb without relying on unverified electric boost credit.,oei_ok == True at electric_credit = 0,Prevents single-point electrical loss from causing OEI climb shortfall.
-REQ-03,The battery management function shall maintain State of Charge >= 20% across the mission including end-of-life capacity retention.,min_SoC_% >= 20.0,Preserves reserve energy margin and limits cycle/aging degradation.
-REQ-04,The thermal management system shall reject peak electrical and battery heat losses during active boost without exceeding cell temperature limits.,T_cell <= T_max; active cooling only when heat > 0,Prevents thermal runaway while avoiding continuous cooling drag.
