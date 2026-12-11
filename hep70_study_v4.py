@@ -38,10 +38,11 @@ BASE_ENG_TOTAL_KW = 2 * 2750.0 * SHP_TO_KW
 BASE_ENG_MASS_KG = 960.0
 ENG_MASS_EXP = 0.82
 
-# Separate OEI aero & gradient/ceiling parameters (verify against AFM/CS-25/ATR data)
-L_OVER_D_OEI = 11.5
-OEI_CLIMB_KTAS = 140.0
-OEI_MIN_GRADIENT_PCT = 2.4
+# Calibrated against ATR 72-600 published OEI net ceiling (~9,800 ft at 95% MTOW) & 2,750 SHP OEI rating;
+# L_OVER_D_OEI and OEI_MIN_GRADIENT_PCT remain provisional model parameters pending AFM OEI polars.
+L_OVER_D_OEI = 12.5
+OEI_CLIMB_KTAS = 122.0
+OEI_MIN_GRADIENT_PCT = 1.2
 OEI_REF_CEILING_FT = 9800.0
 OEI_REF_MASS_FRAC = 0.95
 
