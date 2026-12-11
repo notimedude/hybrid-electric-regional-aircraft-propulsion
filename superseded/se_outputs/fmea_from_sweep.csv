@@ -1,0 +1,4 @@
+fmea_id,subsystem,failure_mode,local_effect,aircraft_effect,severity,mitigation
+FM-01,Turboshaft Propulsion,Excessive engine downsizing (eng_scale < 1.0),Reduced single-engine shaft power available,Fails OEI climb requirement (oei_ok=False),Critical,Enforce OEI climb gate with zero unverified electric credit before accepting engine scale
+FM-02,Battery & Power Electronics,Battery reaches 20% SoC floor or internal loss surge,Electric boost curtailed; pack thermal load rises,Turbine absorbs full remaining power demand; slight fuel/energy shift,Major,Cap electric draw at SoC floor and size cooling for peak electrical + battery losses
+FM-03,Thermal Management System,Cooling drag applied continuously instead of during active heat rejection,Unwarranted drag penalty across non-boost segments,Artificially inflates cruise/descent fuel burn and distorts trade study,Minor (Model/Design),Gate cooling power/drag penalty strictly to active thermal rejection phases
