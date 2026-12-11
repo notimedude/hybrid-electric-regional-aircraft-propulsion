@@ -17,3 +17,11 @@
 ## Trade Study Visualization
 
 ![Trade Study Overview](se_outputs/trade_study_overview.png)
+
+## Assumptions & Verification
+
+See `se_outputs/assumptions_audit.md` and `se_outputs/assumptions_verification.csv` for provisional inputs awaiting source confirmation.
+
+## License
+
+Released under the [MIT License](LICENSE).
