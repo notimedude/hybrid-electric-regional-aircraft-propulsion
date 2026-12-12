@@ -458,7 +458,7 @@ def write_se_artifacts(out_path: Path, params: dict, df_sweep: pd.DataFrame, be_
             "system_element": "Propulsion / OEI",
             "requirement_shall": "The propulsion system shall satisfy OEI climb requirements without relying on electric boost credit.",
             "target_metric": "oei_ok == True with zero electric OEI credit",
-            "verification_method": "OEI gradient/ceiling check at 95% MTOW, ISA+10 C",
+            "verification_basis": "OEI gradient/ceiling check at 95% MTOW, ISA+10 C",
             "status": "model-verified, unvalidated",
         },
         {
@@ -466,7 +466,7 @@ def write_se_artifacts(out_path: Path, params: dict, df_sweep: pd.DataFrame, be_
             "system_element": "Thermal Management",
             "requirement_shall": "The thermal management system shall reject active climb electrical/battery heat loads within design limits.",
             "target_metric": "tms_kg sized to active climb heat load",
-            "verification_method": "1-D climb thermal load model",
+            "verification_basis": "1-D climb thermal load model",
             "status": "model-verified, unvalidated",
         },
     ])
@@ -585,12 +585,12 @@ def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
 
     mission_check = build_mission_steps(params)
     rows = []
-    for pack_wh in [250.0, 400.0, 600.0, 800.0, 1000.0, 1200.0]:
+    for pack_wh in [250.0, 400.0, 600.0, 800.0, 1000.0, 1200.0, 2000.0, 3000.0, 4000.0]:
         p_pack = dict(params)
         p_pack["PACK_WH_KG"] = pack_wh
         base_pack = simulate_case(0.0, 1.00, pack_wh, p_pack)
         for eng_sc in [1.00, 0.95, 0.85]:
-            for sp in [0.0, 0.15, 0.25, 0.40]:
+            for sp in [0.0, 0.15, 0.25, 0.40, 0.60, 0.80]:
                 r = simulate_case(sp, eng_sc, pack_wh, p_pack)
                 r["fuel_delta_%"] = round(((r["fuel_kg_exact"] - base_pack["fuel_kg_exact"]) / base_pack["fuel_kg_exact"]) * 100.0, 3)
                 r["MJ_delta_%"] = round(((r["MJ_t_km_exact"] - base_pack["MJ_t_km_exact"]) / base_pack["MJ_t_km_exact"]) * 100.0, 3)
@@ -674,7 +674,7 @@ def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
 
     # Chart 2: Three-term energy decomposition at 25% split, 600 Wh/kg
     fig2, ax2 = plt.subplots(figsize=(7.6, 4.6))
-    terms = ["Gross Fuel\nDisplaced", "Battery Elec\nDrawn", "Mass & Drag\nPenalty", "Net Total\nEnergy Delta"]
+    terms = ["Gross Fuel\nDisplaced", "Battery Elec\nDrawn", "Residual\n(Mass/Drag/SFC)", "Net Total\nEnergy Delta"]
     vals = [gross_displaced_mj, added_elec_mj, mass_and_drag_penalty_mj, net_delta_mj]
     colors = ["#2b8cbe", "#fdae6b", "#d95f02", "#1b9e77"]
     bars = ax2.bar(terms, vals, color=colors, width=0.55)
@@ -712,7 +712,7 @@ def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
     tor_df = tor_df.sort_values("span", ascending=True)
     fig4, ax4 = plt.subplots(figsize=(8.0, 4.8))
     y_pos = np.arange(len(tor_df))
-    ax4.barh(y_pos, tor_df["breakeven_Wh_kg_at_-10%"] - tor_df["breakeven_Wh_kg_at_+10%"],
+    ax4.barh(y_pos, (tor_df["breakeven_Wh_kg_at_-10%"] - tor_df["breakeven_Wh_kg_at_+10%"]).abs(),
              left=np.minimum(tor_df["breakeven_Wh_kg_at_-10%"], tor_df["breakeven_Wh_kg_at_+10%"]),
              color="#4c72b0", height=0.55)
     ax4.axvline(576.3, linestyle="--", color="crimson", linewidth=1.1, label="25% split nominal (~576 Wh/kg)")
@@ -728,8 +728,15 @@ def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
 
     print(
         f"Energy decomposition (25% split, 600 Wh/kg): gross_fuel_displaced={gross_displaced_mj:.1f} MJ, "
-        f"added_elec={added_elec_mj:+.1f} MJ, mass_and_drag_penalty={mass_and_drag_penalty_mj:+.1f} MJ, net_delta={net_delta_mj:+.1f} MJ"
+        f"added_elec={added_elec_mj:+.1f} MJ, residual_mass_drag_sfc={mass_and_drag_penalty_mj:+.1f} MJ, net_delta={net_delta_mj:+.1f} MJ"
     )
+    best_feas = (
+        df[(df["eng_scale"] == 1.00) & (df["split_%"] > 0.0) & (df["mtow_ok"])]
+        .groupby("pack_Wh_kg")["MJ_delta_%"]
+        .min()
+    )
+    print("\nBest MTOW-feasible MJ_delta_% by pack_Wh_kg (eng_scale=1.00):")
+    print(best_feas.to_string())
     print(f"Fitted nuisance L_OVER_D_OEI: {params['L_OVER_D_OEI']} (ref ceiling={params['OEI_REF_CEILING_FT']} ft at 95% MTOW, ISA+{params['OEI_ISA_DELTA_C']} C)")
     print(f"Closed mission distance: {mission_check['total_flight_dist_nm']:.2f} NM (climb={mission_check['dist_climb_nm']:.2f}, cruise={mission_check['dist_cruise_nm']:.2f}, descent={mission_check['dist_descent_nm']:.2f})")
     print(f"Baseline (0% split): m_TO={base_0['m_TO_kg']} kg, reserve={base_0['reserve_kg']} kg, fuel={base_0['fuel_kg']} kg, MJ/t-km={base_0['MJ_t_km_exact']:.4f}")

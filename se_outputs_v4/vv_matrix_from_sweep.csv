@@ -1,5 +1,5 @@
 vv_id,req_id,artifact,status,notes
-VV-01,SYS-REQ-01,sweep_v4.csv,"model-verified, unvalidated",400 NM mission closed; 33 of 72 sweep rows pass MTOW & model OEI check
+VV-01,SYS-REQ-01,sweep_v4.csv,"model-verified, unvalidated",400 NM mission closed; 63 of 162 sweep rows pass MTOW & model OEI check
 VV-02,SYS-REQ-02,"sweep_v4.csv, breakeven_by_split.csv, delta_sens_hybrid.csv","model-verified, unvalidated",Break-even ~575 Wh/kg; savings saturate around ~3-4% at high pack density within MTOW
 VV-03,SYS-REQ-03,sweep_v4.csv,"model-verified, unvalidated","Fitted nuisance L_OVER_D_OEI=10.796 at 9800.0 ft, 95% MTOW, ISA+10.0 C"
 VV-04,SYS-REQ-04,hep70_study_v4.py,"model-verified, unvalidated",TMS mass scales with active climb thermal heat load; SoC floor at 20.0% enforced by sizing
