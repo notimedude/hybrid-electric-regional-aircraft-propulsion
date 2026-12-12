@@ -1,7 +1,11 @@
-from hep70_study_v4 import OEW_BASE_KG, simulate_case, build_mission_steps
+import hep70_study_v4 as mod
+from hep70_study_v4 import simulate_case, build_mission_steps
 
 def _params():
-    return dict(OEW_BASE_KG)
+    p = {k: getattr(mod, k) for k in dir(mod) if k.isupper() and not k.startswith('_')}
+    p.setdefault('CHARGE_GRID_EFF', 1.00)
+    p.setdefault('MAX_PACK_KW_PER_KG', 2.0)
+    return p
 
 def test_baseline_simulation():
     p = _params()
