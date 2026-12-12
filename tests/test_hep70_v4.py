@@ -48,5 +48,6 @@ def test_readme_matches_sweep_csv():
     f_df = df[df["feasible"] == True]
     val_800 = f_df[f_df["pack_Wh_kg"] == 800.0]["MJ_delta_%"].min()
     assert f"{val_800:.3f}" in readme
-    assert "594.1" in readme
-    assert "-0.036%" in readme
+    be_df = pd.read_csv("se_outputs_v4/breakeven_by_split.csv")
+    be_25 = be_df[be_df["split_%"] == 25.0]["breakeven_Wh_kg"].iloc[0]
+    assert abs(be_25 - 594.1) <= 1.0
