@@ -255,6 +255,7 @@ def simulate_case(
         fuel_climb_kg = 0.0
         fuel_cruise_kg = 0.0
         fuel_other_kg = 0.0
+        gross_fuel_displaced_kg = 0.0
         elec_energy_drawn_kwh = 0.0
         unclamped_elec_kwh = 0.0
         max_heat_step_kw = 0.0
@@ -300,6 +301,9 @@ def simulate_case(
                 else:
                     p_elec_kw = 0.0
                 p_turb_kw = max(0.0, p_shaft_eff_kw - p_elec_kw)
+                if roc_mps > 0.0 and p_elec_kw > 0.0:
+                    sfc_hyb_step = part_load_sfc(p["SFC_BASE_KG_KWH"], p_turb_kw / max(1.0, rated_turbine_kw))
+                    gross_fuel_displaced_kg += p_elec_kw * dt_hr * sfc_hyb_step
             else:
                 p_turb_kw = p_shaft_eff_kw
 
@@ -389,6 +393,7 @@ def simulate_case(
         "MJ_t_km_exact": mj_t_km_exact,
         "MJ_t_km": round(mj_t_km_exact, 2),
         "fuel_mj": fuel_mission_kg * 43.0,
+        "gross_fuel_displaced_mj": gross_fuel_displaced_kg * 43.0,
         "elec_mj": elec_energy_drawn_kwh * 3.6,
         "total_mj": total_energy_mj,
         "min_SoC_%": round(min_soc_seen * 100.0, 1),
@@ -435,33 +440,33 @@ def write_se_artifacts(out_path: Path, params: dict, df_sweep: pd.DataFrame, be_
         {
             "req_id": "SYS-REQ-01",
             "system_element": "Aircraft / Propulsion",
-            "requirement_shall": "The hybrid-electric aircraft shall carry 6,650 kg payload over a 400 NM mission while keeping takeoff mass <= 23,000 kg MTOW.",
+            "requirement_shall": "The hybrid-electric aircraft shall carry 6,650 kg payload over 400 NM within 23,000 kg MTOW.",
             "target_metric": "m_TO_kg <= 23000.0; payload = 6650 kg; range = 400 NM",
             "verification_basis": "1-D mission mass/energy simulation",
             "status": "model-verified, unvalidated",
         },
         {
             "req_id": "SYS-REQ-02",
-            "system_element": "Battery Pack",
-            "requirement_shall": "The battery pack shall achieve >= 650 Wh/kg pack-level specific energy (above ~575 Wh/kg break-even plus design margin) with >= 80% EoL retention.",
-            "target_metric": "pack_Wh_kg >= 650; EoL_retention >= 0.80; SoC >= 20%",
-            "verification_basis": "Paired break-even sweep & SoC clamp check",
+            "system_element": "Battery Pack / Hybrid",
+            "requirement_shall": "The hybrid propulsion system shall achieve >= 1.0% net total energy savings (MJ/(t*km)) over baseline within MTOW (implying roughly >= 800 Wh/kg pack energy in this model).",
+            "target_metric": "MJ_delta_% <= -1.0% within MTOW",
+            "verification_basis": "Paired hybrid energy sweep (sweep_v4.csv)",
             "status": "model-verified, unvalidated",
         },
         {
             "req_id": "SYS-REQ-03",
             "system_element": "Propulsion / OEI",
-            "requirement_shall": "The propulsion system shall meet OEI climb requirements without relying on electric boost credit.",
+            "requirement_shall": "The propulsion system shall satisfy OEI climb requirements without relying on electric boost credit.",
             "target_metric": "oei_ok == True with zero electric OEI credit",
-            "verification_basis": "OEI ceiling/gradient check at 95% MTOW, ISA+10 C",
+            "verification_method": "OEI gradient/ceiling check at 95% MTOW, ISA+10 C",
             "status": "model-verified, unvalidated",
         },
         {
             "req_id": "SYS-REQ-04",
             "system_element": "Thermal Management",
-            "requirement_shall": "The thermal management system shall reject climb electrical and battery heat losses without exceeding system limits.",
+            "requirement_shall": "The thermal management system shall reject active climb electrical/battery heat loads within design limits.",
             "target_metric": "tms_kg sized to active climb heat load",
-            "verification_basis": "1-D climb thermal load model",
+            "verification_method": "1-D climb thermal load model",
             "status": "model-verified, unvalidated",
         },
     ])
@@ -472,37 +477,41 @@ def write_se_artifacts(out_path: Path, params: dict, df_sweep: pd.DataFrame, be_
             "fm_id": "HW-FM-01",
             "hardware_item": "Battery Pack / Cells",
             "failure_mode": "Thermal runaway or cell/module short",
-            "local_effect": "Pack isolation / loss of electrical boost power during climb",
-            "aircraft_effect": "Loss of climb boost; reversion to turbine climb",
-            "severity_class": "Major",
-            "mitigation": "Cell screening, pack thermal barriers, BMS contactor isolation",
+            "local_effect": "Cell venting/fire and pack isolation during climb",
+            "aircraft_effect": "Loss of electrical boost plus cabin/airframe fire/smoke hazard until containment is shown",
+            "severity_class": "Hazardous [preliminary]",
+            "detection_means": "Cell/pack temperature & gas/smoke sensors, voltage/current monitoring, BMS fault trip",
+            "mitigation": "Cell screening, thermal barriers, fire/vent containment design (verify per ARP4761 / CS-25)",
         },
         {
             "fm_id": "HW-FM-02",
             "hardware_item": "Cooling Loop / Pump / Radiator",
             "failure_mode": "Coolant leak or pump seizure during climb",
-            "local_effect": "Reduced heat rejection capacity in climb",
-            "aircraft_effect": "Boost derating or shutdown to prevent overheating",
-            "severity_class": "Moderate",
-            "mitigation": "Flow/temperature monitoring and automatic boost power limiting",
+            "local_effect": "Reduced heat rejection rate in climb",
+            "aircraft_effect": "Boost derating or shutdown to avoid thermal limit exceedance",
+            "severity_class": "Minor [preliminary]",
+            "detection_means": "Coolant flow/pressure switch and coolant/cold-plate over-temperature warning",
+            "mitigation": "Automatic boost power limiting and redundant/monitored cooling loop",
         },
         {
             "fm_id": "HW-FM-03",
             "hardware_item": "Mechanical Clutch / Coupling",
             "failure_mode": "Clutch fails to disengage or slips",
-            "local_effect": "Unintended mechanical coupling/drag or torque transfer",
-            "aircraft_effect": "Altered shaft load sharing; requires fault isolation",
-            "severity_class": "Major",
-            "mitigation": "Fail-safe de-energized release and torque/speed sensors",
+            "local_effect": "Unintended mechanical torque coupling or drag/slip",
+            "aircraft_effect": "Altered shaft power sharing or drivetrain load disturbance",
+            "severity_class": "Major [preliminary]",
+            "detection_means": "Input/output shaft speed discrepancy and actuator position/torque feedback",
+            "mitigation": "Fail-safe release logic, clutch slip protection, and torque limiting",
         },
         {
             "fm_id": "HW-FM-04",
-            "hardware_item": "High-Voltage Bus / Power Electronics",
+            "hardware_item": "HV Bus / Power Electronics",
             "failure_mode": "HV bus ground fault or inverter switch failure",
-            "local_effect": "Electrical boost channel trip",
-            "aircraft_effect": "Loss of electric boost power during active segment",
-            "severity_class": "Major",
-            "mitigation": "Bus protection trip, current limiting, and turbine backup",
+            "local_effect": "Electrical boost channel trip / inverter phase loss",
+            "aircraft_effect": "Loss of electric climb boost; turbine carries climb load",
+            "severity_class": "Major [preliminary]",
+            "detection_means": "HV bus insulation/ground-fault monitor, over-current/desat trip, inverter fault status",
+            "mitigation": "Fast HV contactor/fuse isolation and reversion to turbine climb power",
         },
     ])
     fmea.to_csv(out_path / "architecture_fmea.csv", index=False)
@@ -510,23 +519,23 @@ def write_se_artifacts(out_path: Path, params: dict, df_sweep: pd.DataFrame, be_
     risks = pd.DataFrame([
         {
             "risk_id": "RSK-01",
-            "category": "Parameter / Model",
-            "description": "OEI net vs. gross ceiling definition and lapse exponent (sigma^0.75) are unconfirmed; L_OVER_D_OEI is a fitted nuisance parameter.",
-            "action": "Verify CS-25.123 / AFM OEI ceiling definition and engine lapse data; keep eng_scale < 1.0 unvalidated",
+            "category": "OEI Calibration",
+            "description": "OEI net vs. gross ceiling definition and lapse exponent (sigma^0.75) are unconfirmed; L_OVER_D_OEI is a fitted nuisance parameter and downsizing (eng_scale < 1.0) is unvalidated.",
+            "action": "Verify CS-25.123 / AFM OEI ceiling definition and engine lapse data; exclude downsizing from headline claims",
             "status": "Open",
         },
         {
             "risk_id": "RSK-02",
-            "category": "Parameter / Model",
-            "description": "Drivetrain efficiency (ELEC_DRIVE_EFF) strongly shifts break-even Wh/kg (~461-768 Wh/kg across +-10% variation).",
-            "action": "Obtain hardware drivetrain loss curves and test sensitivity",
+            "category": "Energy Saturation & Sensitivity",
+            "description": "Net energy savings saturate around ~3-4% even at high pack densities because climb boost runs for ~20 min of a ~1.9 h flight while pack mass is carried full mission; break-even is sensitive to ELEC_DRIVE_EFF (~461-768 Wh/kg).",
+            "action": "Validate pack specific energy with thesis supervisor and measure drivetrain efficiency",
             "status": "Open",
         },
         {
             "risk_id": "RSK-03",
-            "category": "Validation Basis",
-            "description": "Matched-payload check (7,400 kg vs. 1,115 kg) validates only one point and a lumped efficiency/L/D/SFC ratio; exact ATR reserve/taxi basis needs confirmation.",
-            "action": "Confirm ATR 400 NM standard-route reserve and taxi allowance basis",
+            "category": "Validation Scope",
+            "description": "Single matched-payload comparison (7,400 kg vs. 1,115 kg) tests one operating point and lumped efficiency/L/D/SFC ratio; ATR reserve/taxi basis needs confirmation.",
+            "action": "Confirm exact ATR 400 NM reserve and taxi allowance basis",
             "status": "Open",
         },
     ])
@@ -538,40 +547,31 @@ def write_se_artifacts(out_path: Path, params: dict, df_sweep: pd.DataFrame, be_
             "req_id": "SYS-REQ-01",
             "artifact": "sweep_v4.csv",
             "status": "model-verified, unvalidated",
-            "notes": f"400 NM mission closed; {int(df_sweep['feasible'].sum())} of {len(df_sweep)} sweep points pass MTOW & model OEI check",
+            "notes": f"400 NM mission closed; {int(df_sweep['feasible'].sum())} of {len(df_sweep)} sweep rows pass MTOW & model OEI check",
         },
         {
             "vv_id": "VV-02",
             "req_id": "SYS-REQ-02",
-            "artifact": "breakeven_by_split.csv, delta_sens_hybrid.csv",
+            "artifact": "sweep_v4.csv, breakeven_by_split.csv, delta_sens_hybrid.csv",
             "status": "model-verified, unvalidated",
-            "notes": "Break-even splits: " + ", ".join(f"{r['split_%']}% -> {r['breakeven_Wh_kg']} Wh/kg" for _, r in be_df.iterrows()),
+            "notes": "Break-even ~575 Wh/kg; savings saturate around ~3-4% at high pack density within MTOW",
         },
         {
             "vv_id": "VV-03",
             "req_id": "SYS-REQ-03",
             "artifact": "sweep_v4.csv",
             "status": "model-verified, unvalidated",
-            "notes": f"Fitted nuisance L_OVER_D_OEI={params['L_OVER_D_OEI']} at {params['OEI_REF_CEILING_FT']} ft, 95% MTOW, ISA+{params['OEI_ISA_DELTA_C']} C; downsizing unvalidated",
+            "notes": f"Fitted nuisance L_OVER_D_OEI={params['L_OVER_D_OEI']} at {params['OEI_REF_CEILING_FT']} ft, 95% MTOW, ISA+{params['OEI_ISA_DELTA_C']} C",
         },
         {
             "vv_id": "VV-04",
             "req_id": "SYS-REQ-04",
             "artifact": "hep70_study_v4.py",
             "status": "model-verified, unvalidated",
-            "notes": "Climb thermal heat drives TMS sizing; SoC floor at 20.0% enforced by sizing",
+            "notes": "TMS mass scales with active climb thermal heat load; SoC floor at 20.0% enforced by sizing",
         },
     ])
     vv.to_csv(out_path / "vv_matrix_from_sweep.csv", index=False)
-
-    (out_path / "architecture_summary.md").write_text(
-        f"# HEP-70 v4 Systems Architecture & Calibration Summary\n\n"
-        f"- **Architecture:** Parallel hybrid-electric regional turboprop (2x PW127XT-M class baseline; electric climb boost with energy-sized battery pack, motor/inverter, and TMS).\n"
-        f"- **OEI Ceiling Calibration:** At 95% MTOW ({0.95 * params['MTOW_KG']:.1f} kg) and ISA + {params['OEI_ISA_DELTA_C']:.0f} C, "
-        f"L_OVER_D_OEI = {params['L_OVER_D_OEI']} matches ATR 72-600's {params['OEI_REF_CEILING_FT']:.0f} ft one-engine-out net ceiling with zero electric boost credit. Downsizing (eng_scale < 1.0) remains unvalidated.\n"
-        f"- **Break-Even Summary:** {be_df.to_dict(orient='records')}\n",
-        encoding="utf-8",
-    )
 
 
 def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
@@ -667,13 +667,68 @@ def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
 
     base_0 = simulate_case(0.0, 1.00, 600.0, params)
     hyb_ref = simulate_case(0.25, 1.00, 600.0, params)
-    displaced_fuel_mj = max(0.0, base_0["fuel_mj"] - hyb_ref["fuel_mj"])
+    gross_displaced_mj = -hyb_ref["gross_fuel_displaced_mj"]
     added_elec_mj = hyb_ref["elec_mj"]
     net_delta_mj = hyb_ref["total_mj"] - base_0["total_mj"]
-    mass_and_other_mj = net_delta_mj + displaced_fuel_mj - added_elec_mj
+    mass_and_drag_penalty_mj = net_delta_mj - (gross_displaced_mj + added_elec_mj)
+
+    # Chart 2: Three-term energy decomposition at 25% split, 600 Wh/kg
+    fig2, ax2 = plt.subplots(figsize=(7.6, 4.6))
+    terms = ["Gross Fuel\nDisplaced", "Battery Elec\nDrawn", "Mass & Drag\nPenalty", "Net Total\nEnergy Delta"]
+    vals = [gross_displaced_mj, added_elec_mj, mass_and_drag_penalty_mj, net_delta_mj]
+    colors = ["#2b8cbe", "#fdae6b", "#d95f02", "#1b9e77"]
+    bars = ax2.bar(terms, vals, color=colors, width=0.55)
+    ax2.axhline(0.0, color="black", linewidth=0.9)
+    for b, v in zip(bars, vals):
+        va = "bottom" if v >= 0 else "top"
+        offset = 65 if v >= 0 else -65
+        ax2.text(b.get_x() + b.get_width() / 2.0, v + offset, f"{v:+.0f} MJ", ha="center", va=va, fontsize=9)
+    ax2.set_title("Energy Decomposition (25% Split, 600 Wh/kg)")
+    ax2.set_ylabel("Energy Change vs. Baseline (MJ)")
+    ax2.grid(True, axis="y", linestyle=":", alpha=0.5)
+    fig2.tight_layout()
+    fig2.savefig(out_path / "energy_decomposition_25pct.png", dpi=220)
+    plt.close(fig2)
+
+    # Chart 3: Savings saturation across pack densities (eng_scale=1.00, feasible within MTOW)
+    fig3, ax3 = plt.subplots(figsize=(8.0, 4.8))
+    feas_1 = df[(df["eng_scale"] == 1.00) & (df["split_%"] > 0.0) & (df["mtow_ok"])]
+    for sp, grp in feas_1.groupby("split_%"):
+        grp = grp.sort_values("pack_Wh_kg")
+        ax3.plot(grp["pack_Wh_kg"], grp["MJ_delta_%"], marker="o", label=f"{sp:.0f}% split")
+    ax3.axhline(0.0, linestyle="--", color="gray", linewidth=1.0)
+    ax3.set_title("Total Energy Delta vs. Pack Specific Energy (MTOW-Feasible, eng_scale=1.00)")
+    ax3.set_xlabel("Pack-Level Specific Energy (Wh/kg)")
+    ax3.set_ylabel("Total Energy Delta vs. Baseline (%)")
+    ax3.legend()
+    ax3.grid(True, linestyle=":", alpha=0.5)
+    fig3.tight_layout()
+    fig3.savefig(out_path / "savings_saturation_sweep.png", dpi=220)
+    plt.close(fig3)
+
+    # Chart 4: Sensitivity tornado on break-even Wh/kg
+    tor_df = sens_df.dropna(subset=["breakeven_Wh_kg_at_-10%", "breakeven_Wh_kg_at_+10%"]).copy()
+    tor_df["span"] = (tor_df["breakeven_Wh_kg_at_-10%"] - tor_df["breakeven_Wh_kg_at_+10%"]).abs()
+    tor_df = tor_df.sort_values("span", ascending=True)
+    fig4, ax4 = plt.subplots(figsize=(8.0, 4.8))
+    y_pos = np.arange(len(tor_df))
+    ax4.barh(y_pos, tor_df["breakeven_Wh_kg_at_-10%"] - tor_df["breakeven_Wh_kg_at_+10%"],
+             left=np.minimum(tor_df["breakeven_Wh_kg_at_-10%"], tor_df["breakeven_Wh_kg_at_+10%"]),
+             color="#4c72b0", height=0.55)
+    ax4.axvline(576.3, linestyle="--", color="crimson", linewidth=1.1, label="25% split nominal (~576 Wh/kg)")
+    ax4.set_yticks(y_pos)
+    ax4.set_yticklabels(tor_df["parameter"])
+    ax4.set_xlabel("Break-Even Pack Specific Energy Range Across +-10% Input Shift (Wh/kg)")
+    ax4.set_title("Break-Even Specific Energy Sensitivity (+-10% Parameter Perturbation)")
+    ax4.legend()
+    ax4.grid(True, axis="x", linestyle=":", alpha=0.5)
+    fig4.tight_layout()
+    fig4.savefig(out_path / "sensitivity_tornado.png", dpi=220)
+    plt.close(fig4)
+
     print(
-        f"Energy decomposition (25% split, 600 Wh/kg): displaced_fuel={displaced_fuel_mj:.1f} MJ, "
-        f"added_elec={added_elec_mj:.1f} MJ, mass_and_other_penalty={mass_and_other_mj:.1f} MJ, net_delta={net_delta_mj:+.1f} MJ"
+        f"Energy decomposition (25% split, 600 Wh/kg): gross_fuel_displaced={gross_displaced_mj:.1f} MJ, "
+        f"added_elec={added_elec_mj:+.1f} MJ, mass_and_drag_penalty={mass_and_drag_penalty_mj:+.1f} MJ, net_delta={net_delta_mj:+.1f} MJ"
     )
     print(f"Fitted nuisance L_OVER_D_OEI: {params['L_OVER_D_OEI']} (ref ceiling={params['OEI_REF_CEILING_FT']} ft at 95% MTOW, ISA+{params['OEI_ISA_DELTA_C']} C)")
     print(f"Closed mission distance: {mission_check['total_flight_dist_nm']:.2f} NM (climb={mission_check['dist_climb_nm']:.2f}, cruise={mission_check['dist_cruise_nm']:.2f}, descent={mission_check['dist_descent_nm']:.2f})")
