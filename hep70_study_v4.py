@@ -383,7 +383,7 @@ def simulate_case(
     mtow_ok = final_m_to_kg <= p["MTOW_KG"]
     oei_ok, oei_grad_pct, oei_req_grad_pct, oei_ceil_ft = check_oei_climb(final_m_to_kg, engine_scale, p)
     payload_km = (p["PAYLOAD_FIXED_KG"] / 1000.0) * (mission["total_flight_dist_nm"] * (NM_TO_M / 1000.0))
-    total_energy_mj = fuel_mission_kg * 43.0 + elec_energy_drawn_kwh * 3.6
+    total_energy_mj = fuel_mission_kg * 43.0 + (elec_energy_drawn_kwh * 3.6) / max(0.05, p.get("CHARGE_GRID_EFF", 1.0))
     mj_t_km_exact = total_energy_mj / payload_km
 
     return {
