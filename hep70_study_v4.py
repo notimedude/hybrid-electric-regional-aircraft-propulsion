@@ -220,7 +220,9 @@ def simulate_case(
 
     fuel_mission_kg = p["TARGET_BLOCK_FUEL_KG"]
     peak_heat_kw = 0.0
+    peak_bat_kw = 0.0
     installed_bat_kwh = 0.0
+    converged = False
 
     min_soc_seen = 1.0
     elec_energy_drawn_kwh = 0.0
@@ -231,8 +233,16 @@ def simulate_case(
     final_m_to_kg = 0.0
 
     for _ in range(1, max_iter + 1):
+        active_airframe_plus_payload_kg = (
+            p["OEW_BASE_KG"]
+            + p["PAYLOAD_FIXED_KG"]
+            + delta_turbine_mass_kg
+            + final_motor_inv_kg
+            + final_tms_kg
+            + final_bat_mass_kg
+        )
         final_reserve_kg = compute_physical_reserves_kg(
-            fuel_mission_kg, p["OEW_BASE_KG"] + p["PAYLOAD_FIXED_KG"], p
+            fuel_mission_kg, active_airframe_plus_payload_kg, p
         )
         final_motor_inv_kg = peak_elec_shaft_kw * p["MOTOR_INV_KG_PER_KW"]
         final_tms_kg = peak_heat_kw * p["TMS_KG_PER_KW_HEAT"]
@@ -259,6 +269,7 @@ def simulate_case(
         elec_energy_drawn_kwh = 0.0
         unclamped_elec_kwh = 0.0
         max_heat_step_kw = 0.0
+        max_bat_kw_step = 0.0
 
         usable_cap_kwh = max(1e-6, installed_bat_kwh * p["EOL_CAPACITY_RETENTION"])
 
@@ -275,6 +286,7 @@ def simulate_case(
             if cool_act and power_split > 0.0:
                 p_elec_des_kw = min(peak_elec_shaft_kw, p_shaft_req_kw * power_split)
                 p_elec_bus_kw = p_elec_des_kw / p["ELEC_DRIVE_EFF"]
+                max_bat_kw_step = max(max_bat_kw_step, p_elec_bus_kw)
                 heat_step_kw = p_elec_bus_kw * ((1.0 - p["ELEC_DRIVE_EFF"]) + p["BATTERY_LOSS_FRACTION"])
             else:
                 heat_step_kw = 0.0
@@ -334,6 +346,7 @@ def simulate_case(
             else unclamped_elec_kwh / ((1.0 - p["MIN_SOC_LIMIT"]) * p["EOL_CAPACITY_RETENTION"])
         )
         new_peak_heat_kw = max_heat_step_kw
+        new_peak_bat_kw = max_bat_kw_step
 
         if (
             abs(new_fuel_mission_kg - fuel_mission_kg) < tol_kg
@@ -343,6 +356,9 @@ def simulate_case(
             fuel_mission_kg = new_fuel_mission_kg
             installed_bat_kwh = new_installed_bat_kwh
             peak_heat_kw = new_peak_heat_kw
+            peak_bat_kw = new_peak_bat_kw
+            peak_bat_kw = new_peak_bat_kw
+            converged = True
             final_reserve_kg = compute_physical_reserves_kg(
                 fuel_mission_kg, p["OEW_BASE_KG"] + p["PAYLOAD_FIXED_KG"], p
             )
@@ -396,6 +412,8 @@ def simulate_case(
         "gross_fuel_displaced_mj": gross_fuel_displaced_kg * 43.0,
         "elec_mj": elec_energy_drawn_kwh * 3.6,
         "total_mj": total_energy_mj,
+        "peak_bat_kW": round(peak_bat_kw, 1),
+        "converged": bool(converged),
         "min_SoC_%": round(min_soc_seen * 100.0, 1),
         "dist_closed_nm": round(mission["total_flight_dist_nm"], 2),
     }
