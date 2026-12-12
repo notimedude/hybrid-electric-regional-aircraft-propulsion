@@ -1,6 +1,6 @@
 # HEP-70: Hybrid-Electric Regional Aircraft Propulsion Trade Study
 
-Systems engineering and 1-D mission-energy trade study for a parallel hybrid-electric regional turboprop (ATR 72-600 / PW127XT-M class) evaluated over a **400 NM** closed mission at **6,650 kg** fixed study payload and a **23,000 kg** MTOW ceiling.
+1-D mission-energy trade study and systems-engineering package for a parallel hybrid-electric regional turboprop (ATR 72-600 / PW127XT-M class) over a **400 NM** mission at **6,650 kg** fixed study payload and a **23,000 kg** MTOW limit.
 
 ## One-Command Reproduction
 ```bash
@@ -9,31 +9,27 @@ python hep70_study_v4.py
 ```
 
 ## Headline Model Finding
-In this model, climb-boost hybridization crosses into net total propulsion energy savings (`MJ/(t·km)`) at a pack-level specific energy of **≈575 Wh/kg** (`576.4 Wh/kg` at 15% split, `576.3 Wh/kg` at 25% split, `573.3 Wh/kg` at 40% split under baseline parameters), shifting across **≈461–768 Wh/kg** under ±10% perturbations to electric drive efficiency (`ELEC_DRIVE_EFF`), battery EoL capacity retention (`EOL_CAPACITY_RETENTION`), cruise `L/D`, and baseline SFC. Engine downsizing cases (`eng_scale < 1.0`) are unvalidated and not part of the headline claim.
+In this model, climb-boost hybridization crosses into net total propulsion energy savings (`MJ/(t·km)`) at a pack-level specific energy of **≈575 Wh/kg** (`≈460–770 Wh/kg` under ±10% input uncertainty across electric drive efficiency, battery EoL capacity retention, cruise `L/D`, and baseline SFC). Engine downsizing cases (`eng_scale < 1.0`) are unvalidated and excluded from headline claims.
 
-## Definition: Pack-Level Specific Energy (`Wh/kg`)
-`PACK_WH_KG` is gravimetric energy density at the battery pack level (`installed_bat_kwh * 1000 / bat_kg`), before adding separate motor/inverter mass (`MOTOR_INV_KG_PER_KW`) and thermal management mass (`TMS_KG_PER_KW_HEAT`).
+## Pack-Level Specific Energy & Energy Decomposition
+- **Pack-level specific energy (`Wh/kg`):** Gravimetric energy density of the battery pack itself (`installed_bat_kwh * 1000 / bat_kg`), excluding separate motor/inverter mass (`MOTOR_INV_KG_PER_KW`) and thermal management mass (`TMS_KG_PER_KW_HEAT`).
+- **Three-term energy balance:** At 25% split and `600 Wh/kg`, climb boost saves fuel energy (`fuel_mj` drop) while adding electrical energy (`elec_mj`) and mass/off-design penalties (`net_delta_mj = h_total_mj - b_total_mj`); see console output from `hep70_study_v4.py` for exact MJ values.
 
-## Baseline & Matched-Payload Validation
-- **Study Baseline (0% split, 6,650 kg fixed payload, 23,000 kg MTOW):** `21,734.6 kg` takeoff mass, `497.0 kg` physical reserves, `1,087.6 kg` block fuel, and `9.4936 MJ/(t·km)`.
-- **Matched-Payload Check (7,400 kg payload, 400 NM):** Compared against ATR 72-600's published 400 NM standard-route block fuel of `1,115 kg` (verify exact EASA reserve/taxi basis), the baseline model at `7,400 kg` payload gives ~`1,124 kg` (~`+0.8%`).
-- **OEI Ceiling Anchor:** Calibrated against ATR 72-600's published one-engine-out net ceiling of `9,800 ft` at `95%` MTOW and `ISA + 10°C` using a simple altitude/temperature power-lapse model and zero electric OEI credit.
+## Validation & OEI Net-vs.-Gross Ceiling Note
+- **Baseline & One Validation Point (7,400 kg):** At `6,650 kg` payload (`0%` split), takeoff mass is `21,734.6 kg`, physical reserves are `497.0 kg`, fuel is `1,087.6 kg`, and specific energy is `9.4936 MJ/(t·km)`. At a single validation point of `7,400 kg` payload (`400 NM`), the model gives `1,124.2 kg` vs. ATR's `1,115 kg` reference (`+0.83%`); this checks a single point and a lumped efficiency/L/D/SFC ratio rather than individual parameters.
+- **OEI Net vs. Gross Ceiling:** ATR's `9,800 ft` one-engine-out net ceiling (`95%` MTOW, `ISA + 10°C`) corresponds to net gradient reaching zero (where a positive gross gradient remains under applicable certification/AFM rules such as CS-25.123), whereas the v4 calibration solves for zero gross gradient at `9,800 ft` using a `sigma^0.75` lapse assumption and fits `L_OVER_D_OEI = 10.796` as a nuisance parameter absorbing unmodeled OEI effects.
 
 ## Limitations
-- **Climb-only boost:** Electrical boost is active only during climb.
-- **No takeoff roll/rotation segment:** Ground roll and initial liftoff are not modeled separately.
-- **No charging or upstream grid/generator losses:** Electricity is counted at battery discharge without charging/grid losses (flattering hybrid energy).
-- **1-D model & unverified parameters:** Lumped 1-D mission/OEI/thermal model; many inputs remain unverified pending datasheets/AFM.
+- Climb-only electrical boost; no takeoff roll/rotation segment.
+- Electricity counted at battery discharge with no charging or upstream grid/generator losses (flattering hybrid energy).
+- 1-D point-mass model with many unverified parameters (`model-verified, unvalidated`).
 
 ## Trade Study Visualization
 ![Paired Hybrid Energy Delta vs. Installed Battery Capacity](se_outputs_v4/energy_vs_battery_kwh.png)
 
 ## Outputs (`se_outputs_v4/`)
 - `sweep_v4.csv`, `breakeven_by_split.csv`, `delta_sens_hybrid.csv`, `energy_vs_battery_kwh.png`
-- `requirements_shall.csv`, `architecture_fmea.csv`, `vv_matrix_from_sweep.csv`, `architecture_summary.md`
+- `requirements_shall.csv`, `architecture_fmea.csv`, `risk_register.csv`, `vv_matrix_from_sweep.csv`, `architecture_summary.md`
 
-## Archive
-Superseded scripts and v1/v3 folders are in `superseded/` (`superseded/README.md`).
-
-## License
-Released under the [MIT License](LICENSE).
+## Archive & License
+Superseded files are in `superseded/` (`superseded/README.md`). Released under the [MIT License](LICENSE).

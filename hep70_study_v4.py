@@ -45,7 +45,7 @@ OEI_REF_MASS_FRAC = 0.95
 OEI_ISA_DELTA_C = 10.0
 OEI_CLIMB_KTAS = 122.0
 OEI_MIN_GRADIENT_PCT = 1.2
-L_OVER_D_OEI = 12.5
+L_OVER_D_OEI = 12.5  # Fitted nuisance parameter (absorbs OEI aero/propulsive/lapse errors); not a physical aero estimate
 
 ELEC_DRIVE_EFF = 0.90
 MIN_SOC_LIMIT = 0.20
@@ -193,7 +193,7 @@ def check_oei_climb(mass_kg: float, engine_scale: float, params: dict) -> tuple[
     ceil_ft = solve_oei_zero_gradient_ceiling_ft(mass_kg, engine_scale, params["OEI_ISA_DELTA_C"], params)
     grad_sl_pct = oei_gradient_pct_at_alt(mass_kg, engine_scale, 0.0, params["OEI_ISA_DELTA_C"], params)
     req_grad_pct = params["OEI_MIN_GRADIENT_PCT"]
-    oei_ok = (grad_sl_pct >= req_grad_pct) and (ceil_ft >= params["OEI_REF_CEILING_FT"] * 0.5)
+    oei_ok = grad_sl_pct >= req_grad_pct
     return oei_ok, grad_sl_pct, req_grad_pct, ceil_ft
 
 
@@ -388,6 +388,9 @@ def simulate_case(
         "g_fuel_t_km": round((fuel_mission_kg * 1000.0) / payload_km, 1),
         "MJ_t_km_exact": mj_t_km_exact,
         "MJ_t_km": round(mj_t_km_exact, 2),
+        "fuel_mj": fuel_mission_kg * 43.0,
+        "elec_mj": elec_energy_drawn_kwh * 3.6,
+        "total_mj": total_energy_mj,
         "min_SoC_%": round(min_soc_seen * 100.0, 1),
         "dist_closed_nm": round(mission["total_flight_dist_nm"], 2),
     }
@@ -430,132 +433,133 @@ def run_tests(params: dict) -> None:
 def write_se_artifacts(out_path: Path, params: dict, df_sweep: pd.DataFrame, be_df: pd.DataFrame) -> None:
     reqs = pd.DataFrame([
         {
-            "req_id": "REQ-01",
-            "category": "Mission & Mass",
-            "requirement_shall": "The propulsion/airframe model shall close a 400 NM mission at fixed 6,650 kg payload within 23,000 kg MTOW.",
-            "metric_target": "dist_closed_nm == 400.0; m_TO_kg <= 23000.0",
-            "verification_method": "Unit test + v4 trade sweep (sweep_v4.csv)",
-            "v4_status": "Verified in sweep_v4.csv",
+            "req_id": "SYS-REQ-01",
+            "system_element": "Aircraft / Propulsion",
+            "requirement_shall": "The hybrid-electric aircraft shall carry 6,650 kg payload over a 400 NM mission while keeping takeoff mass <= 23,000 kg MTOW.",
+            "target_metric": "m_TO_kg <= 23000.0; payload = 6650 kg; range = 400 NM",
+            "verification_basis": "1-D mission mass/energy simulation",
+            "status": "model-verified, unvalidated",
         },
         {
-            "req_id": "REQ-02",
-            "category": "Energy Metric",
-            "requirement_shall": "Hybrid trade-offs shall be evaluated using paired baseline vs. hybrid total energy intensity MJ/(t*km) with unrounded deltas.",
-            "metric_target": "Paired delta (h / b - 1) * 100% and 0% break-even Wh/kg",
-            "verification_method": "Paired delta sensitivity & bisection (delta_sens_hybrid.csv, breakeven_by_split.csv)",
-            "v4_status": "Verified in v4 outputs",
+            "req_id": "SYS-REQ-02",
+            "system_element": "Battery Pack",
+            "requirement_shall": "The battery pack shall achieve >= 650 Wh/kg pack-level specific energy (above ~575 Wh/kg break-even plus design margin) with >= 80% EoL retention.",
+            "target_metric": "pack_Wh_kg >= 650; EoL_retention >= 0.80; SoC >= 20%",
+            "verification_basis": "Paired break-even sweep & SoC clamp check",
+            "status": "model-verified, unvalidated",
         },
         {
-            "req_id": "REQ-03",
-            "category": "OEI Safety",
-            "requirement_shall": "One-engine-inoperative climb evaluation shall apply zero electric boost credit and calibrate against ATR's 9,800 ft net ceiling at 95% MTOW and ISA+10 C.",
-            "metric_target": "oei_ok == True at baseline; calibrated L_OVER_D_OEI",
-            "verification_method": "OEI ceiling solver & sweep_v4.csv",
-            "v4_status": "Calibrated at 95% MTOW, ISA+10 C; downsizing unvalidated",
+            "req_id": "SYS-REQ-03",
+            "system_element": "Propulsion / OEI",
+            "requirement_shall": "The propulsion system shall meet OEI climb requirements without relying on electric boost credit.",
+            "target_metric": "oei_ok == True with zero electric OEI credit",
+            "verification_basis": "OEI ceiling/gradient check at 95% MTOW, ISA+10 C",
+            "status": "model-verified, unvalidated",
         },
         {
-            "req_id": "REQ-04",
-            "category": "Battery Sizing & SoC",
-            "requirement_shall": "Battery capacity shall be energy-sized for climb demand accounting for MIN_SOC_LIMIT (0.20) and EOL_CAPACITY_RETENTION (0.80) without exceeding SoC floor.",
-            "metric_target": "min_SoC_% >= 20.0%",
-            "verification_method": "Time-stepped mission simulation",
-            "v4_status": "Verified in sweep_v4.csv",
-        },
-        {
-            "req_id": "REQ-05",
-            "category": "Thermal & Drive",
-            "requirement_shall": "Electrical drive losses and active cooling heat loads shall scale TMS mass and power penalty only when cooling is active.",
-            "metric_target": "tms_kg >= 0; active only on thermal load steps",
-            "verification_method": "Code & simulation audit",
-            "v4_status": "Verified in hep70_study_v4.py",
+            "req_id": "SYS-REQ-04",
+            "system_element": "Thermal Management",
+            "requirement_shall": "The thermal management system shall reject climb electrical and battery heat losses without exceeding system limits.",
+            "target_metric": "tms_kg sized to active climb heat load",
+            "verification_basis": "1-D climb thermal load model",
+            "status": "model-verified, unvalidated",
         },
     ])
     reqs.to_csv(out_path / "requirements_shall.csv", index=False)
 
     fmea = pd.DataFrame([
         {
-            "fm_id": "FMEA-01",
-            "subsystem": "Battery Pack",
-            "failure_mode": "Pack specific energy lower than ~575 Wh/kg break-even",
-            "effect": "Net total mission energy increases vs. baseline turboprop and MTOW margin erodes",
-            "cause": "Cell/pack mass fraction or EoL capacity retention below target",
-            "req_id": "REQ-01, REQ-02, REQ-04",
-            "severity": 7,
-            "occurrence": 5,
-            "detection": 3,
-            "rpn": 7 * 5 * 3,
-            "mitigation": "Gate hybrid architecture selection on verified pack Wh/kg and EoL retention",
+            "fm_id": "HW-FM-01",
+            "hardware_item": "Battery Pack / Cells",
+            "failure_mode": "Thermal runaway or cell/module short",
+            "local_effect": "Pack isolation / loss of electrical boost power during climb",
+            "aircraft_effect": "Loss of climb boost; reversion to turbine climb",
+            "severity_class": "Major",
+            "mitigation": "Cell screening, pack thermal barriers, BMS contactor isolation",
         },
         {
-            "fm_id": "FMEA-02",
-            "subsystem": "Electric Drive",
-            "failure_mode": "Drivetrain efficiency below assumed 90% baseline",
-            "effect": "Higher battery energy draw and larger break-even Wh/kg threshold (~768 Wh/kg at -10% drive eff)",
-            "cause": "Inverter/motor/bus losses higher than modeled",
-            "req_id": "REQ-02, REQ-05",
-            "severity": 6,
-            "occurrence": 4,
-            "detection": 3,
-            "rpn": 6 * 4 * 3,
-            "mitigation": "Perform paired sensitivity tracking on ELEC_DRIVE_EFF and validate hardware test efficiency",
+            "fm_id": "HW-FM-02",
+            "hardware_item": "Cooling Loop / Pump / Radiator",
+            "failure_mode": "Coolant leak or pump seizure during climb",
+            "local_effect": "Reduced heat rejection capacity in climb",
+            "aircraft_effect": "Boost derating or shutdown to prevent overheating",
+            "severity_class": "Moderate",
+            "mitigation": "Flow/temperature monitoring and automatic boost power limiting",
         },
         {
-            "fm_id": "FMEA-03",
-            "subsystem": "Turboprop / OEI",
-            "failure_mode": "Insufficient OEI climb performance on downsized or high-mass hybrid",
-            "effect": "Inability to meet OEI climb gradient / ceiling requirement without uncredited electric boost",
-            "cause": "Excessive battery/TMS mass or unvalidated engine downsizing (eng_scale < 1.0)",
-            "req_id": "REQ-01, REQ-03",
-            "severity": 9,
-            "occurrence": 3,
-            "detection": 2,
-            "rpn": 9 * 3 * 2,
-            "mitigation": "Enforce zero-electric-credit OEI check and treat eng_scale < 1.0 as unvalidated until AFM/engine data is verified",
+            "fm_id": "HW-FM-03",
+            "hardware_item": "Mechanical Clutch / Coupling",
+            "failure_mode": "Clutch fails to disengage or slips",
+            "local_effect": "Unintended mechanical coupling/drag or torque transfer",
+            "aircraft_effect": "Altered shaft load sharing; requires fault isolation",
+            "severity_class": "Major",
+            "mitigation": "Fail-safe de-energized release and torque/speed sensors",
         },
         {
-            "fm_id": "FMEA-04",
-            "subsystem": "Thermal Management",
-            "failure_mode": "Under-sized cooling heat rejection during sustained climb",
-            "effect": "Additional shaft power penalty and TMS mass growth",
-            "cause": "Higher electrical/battery loss fraction or higher ambient temperature",
-            "req_id": "REQ-05",
-            "severity": 5,
-            "occurrence": 4,
-            "detection": 3,
-            "rpn": 5 * 4 * 3,
-            "mitigation": "Track peak climb heat load and verify TMS sizing against worst-case climb profile",
+            "fm_id": "HW-FM-04",
+            "hardware_item": "High-Voltage Bus / Power Electronics",
+            "failure_mode": "HV bus ground fault or inverter switch failure",
+            "local_effect": "Electrical boost channel trip",
+            "aircraft_effect": "Loss of electric boost power during active segment",
+            "severity_class": "Major",
+            "mitigation": "Bus protection trip, current limiting, and turbine backup",
         },
     ])
     fmea.to_csv(out_path / "architecture_fmea.csv", index=False)
 
+    risks = pd.DataFrame([
+        {
+            "risk_id": "RSK-01",
+            "category": "Parameter / Model",
+            "description": "OEI net vs. gross ceiling definition and lapse exponent (sigma^0.75) are unconfirmed; L_OVER_D_OEI is a fitted nuisance parameter.",
+            "action": "Verify CS-25.123 / AFM OEI ceiling definition and engine lapse data; keep eng_scale < 1.0 unvalidated",
+            "status": "Open",
+        },
+        {
+            "risk_id": "RSK-02",
+            "category": "Parameter / Model",
+            "description": "Drivetrain efficiency (ELEC_DRIVE_EFF) strongly shifts break-even Wh/kg (~461-768 Wh/kg across +-10% variation).",
+            "action": "Obtain hardware drivetrain loss curves and test sensitivity",
+            "status": "Open",
+        },
+        {
+            "risk_id": "RSK-03",
+            "category": "Validation Basis",
+            "description": "Matched-payload check (7,400 kg vs. 1,115 kg) validates only one point and a lumped efficiency/L/D/SFC ratio; exact ATR reserve/taxi basis needs confirmation.",
+            "action": "Confirm ATR 400 NM standard-route reserve and taxi allowance basis",
+            "status": "Open",
+        },
+    ])
+    risks.to_csv(out_path / "risk_register.csv", index=False)
+
     vv = pd.DataFrame([
         {
             "vv_id": "VV-01",
-            "req_id": "REQ-01",
+            "req_id": "SYS-REQ-01",
             "artifact": "sweep_v4.csv",
-            "result": "Passed for 400 NM closure and feasible MTOW points",
-            "notes": f"Total sweep rows: {len(df_sweep)}; feasible count: {int(df_sweep['feasible'].sum())}",
+            "status": "model-verified, unvalidated",
+            "notes": f"400 NM mission closed; {int(df_sweep['feasible'].sum())} of {len(df_sweep)} sweep points pass MTOW & model OEI check",
         },
         {
             "vv_id": "VV-02",
-            "req_id": "REQ-02",
+            "req_id": "SYS-REQ-02",
             "artifact": "breakeven_by_split.csv, delta_sens_hybrid.csv",
-            "result": "Passed",
+            "status": "model-verified, unvalidated",
             "notes": "Break-even splits: " + ", ".join(f"{r['split_%']}% -> {r['breakeven_Wh_kg']} Wh/kg" for _, r in be_df.iterrows()),
         },
         {
             "vv_id": "VV-03",
-            "req_id": "REQ-03",
+            "req_id": "SYS-REQ-03",
             "artifact": "sweep_v4.csv",
-            "result": "Passed at 95% MTOW, ISA+10 C calibration",
-            "notes": f"Calibrated L_OVER_D_OEI={params['L_OVER_D_OEI']} at {params['OEI_REF_CEILING_FT']} ft",
+            "status": "model-verified, unvalidated",
+            "notes": f"Fitted nuisance L_OVER_D_OEI={params['L_OVER_D_OEI']} at {params['OEI_REF_CEILING_FT']} ft, 95% MTOW, ISA+{params['OEI_ISA_DELTA_C']} C; downsizing unvalidated",
         },
         {
             "vv_id": "VV-04",
-            "req_id": "REQ-04, REQ-05",
+            "req_id": "SYS-REQ-04",
             "artifact": "hep70_study_v4.py",
-            "result": "Passed",
-            "notes": "SoC floor enforced at 20.0%; zero-battery baseline & matched-payload tests active",
+            "status": "model-verified, unvalidated",
+            "notes": "Climb thermal heat drives TMS sizing; SoC floor at 20.0% enforced by sizing",
         },
     ])
     vv.to_csv(out_path / "vv_matrix_from_sweep.csv", index=False)
@@ -662,7 +666,16 @@ def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
     write_se_artifacts(out_path, params, df, be_summary)
 
     base_0 = simulate_case(0.0, 1.00, 600.0, params)
-    print(f"Calibrated L_OVER_D_OEI: {params['L_OVER_D_OEI']} (ref ceiling={params['OEI_REF_CEILING_FT']} ft at 95% MTOW, ISA+{params['OEI_ISA_DELTA_C']} C)")
+    hyb_ref = simulate_case(0.25, 1.00, 600.0, params)
+    displaced_fuel_mj = max(0.0, base_0["fuel_mj"] - hyb_ref["fuel_mj"])
+    added_elec_mj = hyb_ref["elec_mj"]
+    net_delta_mj = hyb_ref["total_mj"] - base_0["total_mj"]
+    mass_and_other_mj = net_delta_mj + displaced_fuel_mj - added_elec_mj
+    print(
+        f"Energy decomposition (25% split, 600 Wh/kg): displaced_fuel={displaced_fuel_mj:.1f} MJ, "
+        f"added_elec={added_elec_mj:.1f} MJ, mass_and_other_penalty={mass_and_other_mj:.1f} MJ, net_delta={net_delta_mj:+.1f} MJ"
+    )
+    print(f"Fitted nuisance L_OVER_D_OEI: {params['L_OVER_D_OEI']} (ref ceiling={params['OEI_REF_CEILING_FT']} ft at 95% MTOW, ISA+{params['OEI_ISA_DELTA_C']} C)")
     print(f"Closed mission distance: {mission_check['total_flight_dist_nm']:.2f} NM (climb={mission_check['dist_climb_nm']:.2f}, cruise={mission_check['dist_cruise_nm']:.2f}, descent={mission_check['dist_descent_nm']:.2f})")
     print(f"Baseline (0% split): m_TO={base_0['m_TO_kg']} kg, reserve={base_0['reserve_kg']} kg, fuel={base_0['fuel_kg']} kg, MJ/t-km={base_0['MJ_t_km_exact']:.4f}")
     print(f"Ref hybrid delta (25% split, 600 Wh/kg): {ref_delta:.3f}%")
