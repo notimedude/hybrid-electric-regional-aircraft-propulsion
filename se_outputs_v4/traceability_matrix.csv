@@ -1,0 +1,5 @@
+trace_id,need_id,req_id,function,component,verification_artifact,current_result
+TRC-01,STK-NEED-01,SYS-REQ-01,Close 400 NM mission within MTOW,Airframe + Hybrid Propulsion,sweep_v4.csv,"400.00 NM closed; baseline m_TO=21,734.6 kg (unvalidated)"
+TRC-02,STK-NEED-02,SYS-REQ-02,Reduce net mission energy vs. baseline,Battery Pack + Drivetrain,"breakeven_by_split.csv, sweep_v4.csv","Break-even ~591-594 Wh/kg with mass-scaled reserves; saturates ~7-8% at 3,000-4,000 Wh/kg"
+TRC-03,STK-NEED-03,SYS-REQ-03,Sustain OEI climb without electric credit,Turboprop Engine + Airframe,sweep_v4.csv,"Fitted nuisance L_OVER_D_OEI=10.796 at 9,800 ft; unvalidated"
+TRC-04,STK-NEED-02,SYS-REQ-04,Manage heat & electrical power limits,TMS + Battery + HV Bus,"hep70_study_v4.py, architecture_fmea.csv",Peak battery kW and TMS mass tracked; preliminary FMEA classes set

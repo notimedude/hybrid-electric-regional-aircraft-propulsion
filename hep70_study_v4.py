@@ -357,7 +357,6 @@ def simulate_case(
             installed_bat_kwh = new_installed_bat_kwh
             peak_heat_kw = new_peak_heat_kw
             peak_bat_kw = new_peak_bat_kw
-            peak_bat_kw = new_peak_bat_kw
             converged = True
             final_reserve_kg = compute_physical_reserves_kg(
                 fuel_mission_kg, p["OEW_BASE_KG"] + p["PAYLOAD_FIXED_KG"], p
@@ -388,7 +387,8 @@ def simulate_case(
     mj_t_km_exact = total_energy_mj / payload_km
 
     return {
-        "feasible": bool(mtow_ok and oei_ok),
+        "bat_power_ok": bool(peak_bat_kw <= final_bat_mass_kg * p.get("MAX_PACK_KW_PER_KG", 2.0) + 1e-6),
+        "feasible": bool(mtow_ok and oei_ok and (peak_bat_kw <= final_bat_mass_kg * p.get("MAX_PACK_KW_PER_KG", 2.0) + 1e-6)),
         "mtow_ok": bool(mtow_ok),
         "oei_ok": bool(oei_ok),
         "oei_grad_%": round(oei_grad_pct, 2),
@@ -410,7 +410,7 @@ def simulate_case(
         "MJ_t_km": round(mj_t_km_exact, 2),
         "fuel_mj": fuel_mission_kg * 43.0,
         "gross_fuel_displaced_mj": gross_fuel_displaced_kg * 43.0,
-        "elec_mj": elec_energy_drawn_kwh * 3.6,
+        "elec_mj": (elec_energy_drawn_kwh * 3.6) / max(0.05, p.get("CHARGE_GRID_EFF", 1.0)),
         "total_mj": total_energy_mj,
         "peak_bat_kW": round(peak_bat_kw, 1),
         "converged": bool(converged),
@@ -759,6 +759,12 @@ def run_all_v4(out_dir: str = "se_outputs_v4") -> None:
     print(f"Closed mission distance: {mission_check['total_flight_dist_nm']:.2f} NM (climb={mission_check['dist_climb_nm']:.2f}, cruise={mission_check['dist_cruise_nm']:.2f}, descent={mission_check['dist_descent_nm']:.2f})")
     print(f"Baseline (0% split): m_TO={base_0['m_TO_kg']} kg, reserve={base_0['reserve_kg']} kg, fuel={base_0['fuel_kg']} kg, MJ/t-km={base_0['MJ_t_km_exact']:.4f}")
     print(f"Ref hybrid delta (25% split, 600 Wh/kg): {ref_delta:.3f}%")
+    p_grid = dict(params)
+    p_grid["CHARGE_GRID_EFF"] = 0.85
+    base_0_grid = simulate_case(0.0, 1.00, 600.0, p_grid)
+    hyb_25_grid = simulate_case(0.25, 1.00, 600.0, p_grid)
+    grid_delta_pct = ((hyb_25_grid["MJ_t_km_exact"] - base_0_grid["MJ_t_km_exact"]) / base_0_grid["MJ_t_km_exact"]) * 100.0
+    print(f"Charging/grid loss scenario (CHARGE_GRID_EFF=0.85, 25% split, 600 Wh/kg): MJ_delta={grid_delta_pct:+.3f}%, peak_bat_kW={hyb_25_grid['peak_bat_kW']:.1f}, bat_power_ok={hyb_25_grid['bat_power_ok']}")
     print("\nBreak-even Wh/kg by split:")
     print(be_summary.to_string(index=False))
     print("\nPaired delta sensitivity:")

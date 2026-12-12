@@ -1,0 +1,5 @@
+interface_id,from_block,to_block,flow_type,notes
+IF-01,Battery Pack,HV Bus / Inverter,DC Electrical Power & BMS Telemetry,"Subject to SoC floor, peak kW, and charging/grid loss"
+IF-02,HV Bus / Inverter,Electric Motor / Clutch,Controlled Electrical Power & Fault Status,Scaled by ELEC_DRIVE_EFF and MOTOR_INV_KG_PER_KW
+IF-03,Electric Motor + Turboprop,Propeller / Airframe,Mechanical Shaft Torque & Climb Thrust,Climb-only electric boost in v4 baseline
+IF-04,Battery / Inverter / Motor,TMS (Coolant / Heat Exchanger),Waste Heat Load & Temp/Flow Signals,Sizes TMS mass and cooling power penalty
