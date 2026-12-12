@@ -37,3 +37,5 @@ In this model, climb-boost hybridization reaches break-even near **~575 Wh/kg** 
 
 ## Archive & License
 Superseded files are in `superseded/` (`superseded/README.md`). Released under the [MIT License](LICENSE).
+
+- **Sweep CSV Feasible Check (`800 Wh/kg`):** Best feasible `MJ/(t*km)` delta in `sweep_v4.csv` is `-1.358%`.
